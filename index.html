@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calculadora Premium</title>
+    <style>
+        :root {
+            --bg-gradient: linear-gradient(135deg, #0f172a, #1e1b4b);
+            --calc-bg: rgba(30, 41, 59, 0.7);
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --btn-num: rgba(255, 255, 255, 0.07);
+            --btn-num-hover: rgba(255, 255, 255, 0.15);
+            --btn-op: #6366f1;
+            --btn-op-hover: #4f46e5;
+            --btn-special: rgba(244, 63, 94, 0.2);
+            --btn-special-text: #f43f5e;
+            --shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+        }
+
+        /* Reset básico e centralização */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background: var(--bg-gradient);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: var(--text-main);
+            overflow: hidden;
+            padding: 10px;
+        }
+
+        /* Container da Calculadora */
+        .calculator {
+            background: var(--calc-bg);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            width: 100%;
+            max-width: 380px;
+            height: 100%;
+            max-height: 750px;
+            border-radius: 32px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            box-shadow: var(--shadow);
+        }
+
+        /* Tela de Exibição */
+        .display {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+            align-items: flex-end;
+            padding: 20px 10px;
+            word-wrap: break-word;
+            word-break: break-all;
+            min-height: 160px;
+        }
+
+        .display .history {
+            font-size: 1.2rem;
+            color: var(--text-muted);
+            margin-bottom: 8px;
+            min-height: 1.5rem;
+            transition: all 0.2s;
+        }
+
+        .display .current {
+            font-size: 3rem;
+            font-weight: 300;
+            max-height: 4.5rem;
+            transition: all 0.2s;
+        }
+
+        /* Grade de Botões */
+        .buttons {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 14px;
+            margin-top: 10px;
+        }
+
+        /* Estilização dos Botões */
+        button {
+            border: none;
+            outline: none;
+            height: 72px;
+            border-radius: 20px;
+            font-size: 1.6rem;
+            font-weight: 500;
+            color: var(--text-main);
+            background: var(--btn-num);
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        button:active {
+            transform: scale(0.95);
+        }
+
+        /* Cores Diferenciadas para Funções */
+        button.operator {
+            background: var(--btn-op);
+            font-size: 1.8rem;
+        }
+
+        button.operator:active {
+            background: var(--btn-op-hover);
+        }
+
+        button.special {
+            background: var(--btn-special);
+            color: var(--btn-special-text);
+        }
+
+        button.double {
+            grid-column: span 2;
+        }
+
+        /* Ajuste para telas muito pequenas (ex: iPhones antigos) */
+        @media (max-height: 660px) {
+            button {
+                height: 60px;
+                border-radius: 16px;
+                font-size: 1.4rem;
+            }
+            .display .current {
+                font-size: 2.5rem;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="calculator">
+        <div class="display">
+            <div class="history" id="history"></div>
+            <div class="current" id="current">0</div>
+        </div>
+        
+        <div class="buttons">
+            <!-- Linha 1 -->
+            <button class="special" onclick="clearAll()">AC</button>
+            <button class="special" onclick="deleteLast()">⌫</button>
+            <button class="special" onclick="appendOperator('%')">%</button>
+            <button class="operator" onclick="appendOperator('/')">÷</button>
+            
+            <!-- Linha 2 -->
+            <button onclick="appendNumber('7')">7</button>
+            <button onclick="appendNumber('8')">8</button>
+            <button onclick="appendNumber('9')">9</button>
+            <button class="operator" onclick="appendOperator('*')">×</button>
+            
+            <!-- Linha 3 -->
+            <button onclick="appendNumber('4')">4</button>
+            <button onclick="appendNumber('5')">5</button>
+            <button onclick="appendNumber('6')">6</button>
+            <button class="operator" onclick="appendOperator('-')">−</button>
+            
+            <!-- Linha 4 -->
+            <button onclick="appendNumber('1')">1</button>
+            <button onclick="appendNumber('2')">2</button>
+            <button onclick="appendNumber('3')">3</button>
+            <button class="operator" onclick="appendOperator('+')">+</button>
+            
+            <!-- Linha 5 -->
+            <button class="double" onclick="appendNumber('0')">0</button>
+            <button onclick="appendNumber('.')">,</button>
+            <button class="operator" onclick="calculate()">=</button>
+        </div>
+    </div>
+
+    <script>
+        const currentDisplay = document.getElementById('current');
+        const historyDisplay = document.getElementById('history');
+        
+        let currentInput = '0';
+        let previousInput = '';
+        let operator = null;
+        let shouldResetDisplay = false;
+
+        function appendNumber(number) {
+            if (currentInput === '0' && number !== '.') {
+                currentInput = number;
+            } else {
+                if (number === '.' && currentInput.includes('.')) return;
+                if (shouldResetDisplay) {
+                    currentInput = number;
+                    shouldResetDisplay = false;
+                } else {
+                    currentInput += number;
+                }
+            }
+            updateDisplay();
+        }
+
+        function appendOperator(op) {
+            if (operator !== null && !shouldResetDisplay) {
+                calculate();
+            }
+            previousInput = currentInput;
+            operator = op;
+            historyDisplay.innerText = `${previousInput} ${getOperatorSymbol(op)}`;
+            shouldResetDisplay = true;
+        }
+
+        function calculate() {
+            if (operator === null || shouldResetDisplay) return;
+            
+            let result;
+            const prev = parseFloat(previousInput);
+            const current = parseFloat(currentInput);
+
+            if (isNaN(prev) || isNaN(current)) return;
+
+            switch (operator) {
+                case '+': result = prev + current; break;
+                case '-': result = prev - current; break;
+                case '*': result = prev * current; break;
+                case '/': 
+                    if (current === 0) {
+                        alert("Erro: Divisão por zero!");
+                        clearAll();
+                        return;
+                    }
+                    result = prev / current; 
+                    break;
+                case '%': result = (prev * current) / 100; break;
+                default: return;
+            }
+
+            // Formata o número para não quebrar a tela com muitas casas decimais
+            currentInput = parseFloat(result.toFixed(7)).toString();
+            historyDisplay.innerText = `${previousInput} ${getOperatorSymbol(operator)} ${current} =`;
+            operator = null;
+            shouldResetDisplay = true;
+            updateDisplay();
+        }
+
+        function clearAll() {
+            currentInput = '0';
+            previousInput = '';
+            operator = null;
+            historyDisplay.innerText = '';
+            updateDisplay();
+        }
+
+        function deleteLast() {
+            if (shouldResetDisplay) return;
+            if (currentInput.length > 1) {
+                currentInput = currentInput.slice(0, -1);
+            } else {
+                currentInput = '0';
+            }
+            updateDisplay();
+        }
+
+        function getOperatorSymbol(op) {
+            if (op === '*') return '×';
+            if (op === '/') return '÷';
+            if (op === '-') return '−';
+            return op;
+        }
+
+        function updateDisplay() {
+            // Ajusta o tamanho da fonte dinamicamente para números grandes
+            if (currentInput.length > 8) {
+                currentDisplay.style.fontSize = '2rem';
+            } else {
+                currentDisplay.style.fontSize = '3rem';
+            }
+            currentDisplay.innerText = currentInput.replace('.', ',');
+        }
+    </script>
+</body>
+</html>
